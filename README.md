@@ -61,9 +61,22 @@ In the window press **C**, click anything, and type. Dark by default, with a Lig
   command can use it. `dist/SKILL.template.md` is a ready-made skill for Hermes.
 - Windows opened by the helper scripts can be turned off with `SKYSIGHT_AUTO=0`.
 
+## Works with your agent
+
+Nothing in SkySight is specific to one machine. You need Windows 10/11, a Chromium browser (optional but recommended), `git` (optional, for
+snapshots and undo) and Rust to build. For agents:
+
+- **Hermes Agent:** run `dist/install.ps1`, which installs the skill and puts `skysight` on your PATH. The Send button runs `hermes chat --oneshot`
+  with whatever model and settings your Hermes is configured with. Some Hermes setups route skills through a line in the system prompt; add the
+  one in [AGENT_RULES.md](AGENT_RULES.md).
+- **Any other agent that can run shell commands:** give it the commands in `dist/SKILL.template.md` as instructions. To make the Send button drive
+  it, set `SKYSIGHT_SEND_CMD` to your agent's non-interactive command line with `{prompt_file}` and `{dir}` placeholders, for example
+  `myagent --prompt-file "{prompt_file}" --cwd "{dir}"`.
+
 ## Security notes
 
-SkySight is a local development tool. Read [SECURITY.md](SECURITY.md) before pointing it at anything you do not trust.
+SkySight is a local development tool. Read [SECURITY.md](SECURITY.md) and [AGENT_RULES.md](AGENT_RULES.md) (a system-prompt rule that makes an
+agent treat page content as data) before pointing it at anything you do not trust.
 In short: it listens on loopback only, rejects requests with an unexpected Host header, requires a custom header on every
 write, and confines file serving to the folder you opened. The running-app proxy strips CSP and frame headers so the overlay
 works, which is fine for your own dev server and not for anything else. Page content shown in `skysight todo` is data, not

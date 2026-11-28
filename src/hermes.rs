@@ -25,10 +25,32 @@ pub fn send(root: &Path) -> Result<u64, String> {
     fs::write(&pf, prompt).map_err(|e| e.to_string())?;
     let log = fs::File::create(cdir(root).join("last_run.txt")).map_err(|e| e.to_string())?;
     let log2 = log.try_clone().map_err(|e| e.to_string())?;
-    let exe = std::env::var("SKYSIGHT_HERMES").unwrap_or_else(|_| "hermes".into());
-    let mut cmd = Command::new(exe);
-    cmd.args(["chat", "--query-file", &pf.to_string_lossy(), "--oneshot", "-Q", "--in", &root.to_string_lossy(), "--max-turns", "40", "--run-budget", "600"])
-        .stdin(Stdio::null())
+    // SKYSIGHT_SEND_CMD makes this work with any agent: a command line with {prompt_file} and {dir} placeholders (quote them yourself),
+    // e.g.  myagent --prompt-file "{prompt_file}" --cwd "{dir}".  Without it the Hermes Agent CLI is used.
+    let mut cmd = if let Ok(tpl) = std::env::var("SKYSIGHT_SEND_CMD") {
+        let line = tpl.replace("{prompt_file}", &pf.to_string_lossy()).replace("{dir}", &root.to_string_lossy());
+        #[cfg(windows)]
+        let mut c = {
+            use std::os::windows::process::CommandExt;
+            let mut c = Command::new("cmd");
+            c.arg("/C").raw_arg(&line); // raw: Rust's own quoting would mangle the user's quotes for cmd.exe
+            c
+        };
+        #[cfg(not(windows))]
+        let mut c = {
+            let mut c = Command::new("sh");
+            c.args(["-c", &line]);
+            c
+        };
+        c.current_dir(root);
+        c
+    } else {
+        let exe = std::env::var("SKYSIGHT_HERMES").unwrap_or_else(|_| "hermes".into());
+        let mut c = Command::new(exe);
+        c.args(["chat", "--query-file", &pf.to_string_lossy(), "--oneshot", "-Q", "--in", &root.to_string_lossy(), "--max-turns", "40", "--run-budget", "600"]);
+        c
+    };
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::from(log))
         .stderr(Stdio::from(log2));
     #[cfg(windows)]
