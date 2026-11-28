@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkySight</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+:root{color-scheme:dark;--bg:#121214;--panel:#1b1b1f;--ink:#ecebe6;--mut:#9b9aa3;--line:#2e2e35;--acc:#6aa5ff;--accbg:#1c2a40;--ok:#4cc790;--warn:#e8a63a;--bad:#ef6b5b;--onacc:#0b1220}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f5f2;--panel:#ffffff;--ink:#1d1d1b;--mut:#6b6a66;--line:#dcdad3;--acc:#2a6fd6;--accbg:#e7f0fd;--ok:#1b8a5a;--warn:#c47a00;--bad:#c0392b;--onacc:#ffffff}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Segoe UI,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:14px;font-weight:600;margin:0 6px 0 0}
+select,button,textarea,input{font:inherit;color:inherit}
+select,button,input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 10px}
+button{cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+button.on,button.primary{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.sp{flex:1}
+#addr{width:260px}
+#live{display:inline-flex;align-items:center;gap:6px;color:var(--mut);font-size:12px}
+#live i{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block}
+#live.up i{background:var(--ok)}
+#runbar{display:none;padding:5px 12px;font-size:12px;background:var(--accbg);color:var(--ink);border-bottom:1px solid var(--line)}
+#main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0;background:#17171a}
+#frame{width:100%;height:100%;border:0;display:block;background:#fff}
+#hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--acc);color:var(--onacc);padding:5px 12px;border-radius:99px;font-size:12px;display:none;pointer-events:none;z-index:5}
+#pop{position:absolute;z-index:10;width:310px;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);display:none}
+#pop .sel{font-size:11px;color:var(--mut);margin-bottom:6px;word-break:break-all;max-height:42px;overflow:hidden}
+#pop textarea{width:100%;height:84px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px}
+#pop img{display:block;max-width:100%;max-height:90px;margin-bottom:6px;border-radius:6px}
+#pop .row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+aside{width:350px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+nav{display:flex;border-bottom:1px solid var(--line)}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:9px;border-bottom:2px solid transparent}
+nav button.sel{border-bottom-color:var(--acc);font-weight:600}
+.pane{flex:1;overflow:auto;padding:10px}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--bg);cursor:pointer}
+.card.resolved{opacity:.65}
+.card .top{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mut)}
+.badge{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line)}
+.badge.open{color:var(--warn);border-color:var(--warn)}
+.badge.resolved{color:var(--ok);border-color:var(--ok)}
+.badge.kind{color:var(--acc);border-color:var(--acc)}
+.card .el{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--mut);margin:4px 0;word-break:break-all}
+.card .txt{white-space:pre-wrap}
+.card img.crop{display:block;max-width:100%;max-height:96px;border-radius:6px;margin:4px 0}
+.reply{margin-top:6px;padding-left:8px;border-left:2px solid var(--acc);font-size:13px}
+.reply b{font-size:11px;color:var(--mut);font-weight:600}
+.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.acts button{padding:2px 8px;font-size:12px}
+pre.diff{white-space:pre-wrap;font:11px/1.4 ui-monospace,Consolas,monospace;max-height:220px;overflow:auto;background:var(--panel);padding:6px;border-radius:6px;margin:6px 0 0}
+.sec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:12px 0 6px}
+.row2{font-size:12px;display:flex;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.row2 .k{color:var(--mut);min-width:62px}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--ok)}
+.empty{color:var(--mut);padding:14px 4px}
+.rule{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed var(--line)}
+.rule span{flex:1}
+pre.tail{white-space:pre-wrap;font:11px/1.4 ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px;max-height:150px;overflow:auto}
+@media (max-width:900px){aside{width:270px}}
+</style>
+</head>
+<body>
+<header>
+  <img src="/icon.svg" alt="" width="24" height="24" style="border-radius:6px"><h1>SkySight</h1>
+  <select id="page" title="File to preview"></select>
+  <input type="text" id="addr" placeholder="/path of the running app" style="display:none">
+  <button id="mode" title="Toggle comment mode (C)">Comment mode (C)</button>
+  <button id="reload" title="Reload the preview">Reload</button>
+  <span class="sp"></span>
+  <button id="send" class="primary" title="Hand all open comments to Hermes in one turn">Send to Hermes</button>
+  <button id="theme" title="Switch between dark and light">Light</button>
+  <span id="count"></span>
+  <span id="live"><i></i><span>connecting</span></span>
+</header>
+<div id="runbar"></div>
+<div id="main">
+  <div id="stage">
+    <iframe id="frame" title="Live preview"></iframe>
+    <div id="hint">Comment mode: click anything to comment. Esc to leave.</div>
+    <div id="pop"><div class="sel" id="popsel"></div><img id="popimg" alt="" style="display:none"><textarea id="popta" placeholder="What should change here?"></textarea>
+      <div class="row"><button id="popcancel">Cancel</button><button id="popok" class="primary">Add comment</button></div></div>
+  </div>
+  <aside>
+    <nav><button id="t1" class="sel">Comments</button><button id="t2">Live activity</button><button id="t3">Taste</button></nav>
+    <div class="pane" id="comments"></div>
+    <div class="pane" id="activity" style="display:none"></div>
+    <div class="pane" id="taste" style="display:none"></div>
+  </aside>
+</div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var frame=$('frame'),pop=$('pop'),popta=$('popta');
+var S={page:'',kind:'html',mode:false,state:null,fs:-1,cm:-1,nav:-1,pending:null,selected:null,showResolved:false,ready:false,restore:null,after:null,tab:1,taste:null,diffs:{}};
+var HDR={'Content-Type':'application/json','X-SkySight':'1'};
+
+function api(path,body){return fetch(path,{method:'POST',headers:HDR,body:JSON.stringify(body||{})}).then(function(r){return r.json()})}
+function load(){return fetch('/api/state').then(function(r){return r.json()}).then(function(s){S.state=s;return s})}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function ago(t){var d=Math.max(0,(S.state?S.state.now:Date.now()/1000)-t);return d<90?Math.round(d)+'s ago':d<5400?Math.round(d/60)+'m ago':d<172800?Math.round(d/3600)+'h ago':Math.round(d/86400)+'d ago'}
+function theme(t){document.documentElement.setAttribute('data-theme',t);$('theme').textContent=t==='dark'?'Light':'Dark';try{localStorage.setItem('skysight-theme',t)}catch(e){}}
+(function(){var t='dark';try{t=localStorage.getItem('skysight-theme')||'dark'}catch(e){}theme(t)})();
+$('theme').onclick=function(){theme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark')};
+function isProxy(){return !!(S.state&&S.state.proxy)}
+function kindOf(p){var f=(S.state.pages.filter(function(x){return x.p===p})[0]);return f?f.k:'html'}
+
+// ---------- frame <-> workbench messages
+function toFrame(m){m.sky=1;try{frame.contentWindow.postMessage(m,'*')}catch(e){}}
+function frameSrc(){
+  if(isProxy())return S.state.proxy.origin+(S.page||'/');
+  if(S.kind==='html')return '/preview/'+S.page.split('/').map(encodeURIComponent).join('/')+'?_='+Date.now();
+  return '/view?k='+S.kind+'&f='+encodeURIComponent(S.page);
+}
+function navigate(keep,after){
+  if(!isProxy()&&!S.page)return;
+  S.ready=false;S.restore=keep?S.scroll:null;S.after=after||null;
+  if(isProxy()){$('addr').value=S.page||'/'}
+  frame.src=frameSrc();
+}
+function pinsFor(){
+  if(!S.state)return [];
+  return S.state.comments.filter(function(c){return c.status==='open'&&c.page===S.page}).map(function(c){return {id:c.id,selector:c.selector,rect:c.rect,comment:c.comment,media:c.media,page:c.page,kind:c.kind}});
+}
+function sendPins(){if(S.ready)toFrame({t:'pins',pins:pinsFor(),selected:S.selected})}
+function point(c){
+  if(c.kind==='video')toFrame({t:'seek',time:c.media&&c.media.t||0});
+  else if(c.kind==='pdf')toFrame({t:'seek',page:c.media&&c.media.page||1});
+  else toFrame({t:'flash',selector:c.selector});
+}
+window.addEventListener('message',function(e){
+  var m=e.data;if(!m||!m.sky||e.source!==frame.contentWindow)return;
+  if(m.t==='ready'){
+    S.ready=true;toFrame({t:'mode',on:S.mode});sendPins();
+    if(S.restore){toFrame({t:'scroll',x:S.restore[0],y:S.restore[1]});S.restore=null}
+    if(isProxy()&&m.url){S.page=m.url.split('#')[0];$('addr').value=S.page}
+    if(S.after){var a=S.after;S.after=null;setTimeout(a,150)}
+  }else if(m.t==='nav'&&isProxy()){S.page=m.url.split('#')[0];$('addr').value=S.page;sendPins()}
+  else if(m.t==='scroll'){S.scroll=[m.x,m.y]}
+  else if(m.t==='pin'){select(m.id,false)}
+  else if(m.t==='key'){keys({key:m.key,ctrlKey:m.ctrl,target:document.body,fromFrame:true})}
+  else if(m.t==='pick'){openPop(m)}
+});
+
+// ---------- pages
+function fillPages(){
+  var s=S.state,sel=$('page');
+  $('addr').style.display=isProxy()?'inline-block':'none';sel.style.display=isProxy()?'none':'inline-block';
+  if(isProxy()){if(!S.page){S.page=(new URLSearchParams(location.search).get('page'))||'/';navigate(false)}return}
+  var cur=S.page;sel.innerHTML='';
+  if(!s.pages.length){sel.appendChild(el('option',null,'(no pages yet)'));return}
+  s.pages.forEach(function(p){var o=el('option',null,(p.k==='html'?'':'['+p.k+'] ')+p.p);o.value=p.p;sel.appendChild(o)});
+  if(!cur){
+    var q=new URLSearchParams(location.search).get('page'),names=s.pages.map(function(x){return x.p});
+    cur=(q&&names.indexOf(q)>=0)?q:(s.start&&names.indexOf(s.start)>=0)?s.start:s.pages[0].p;
+  }
+  if(!s.pages.some(function(x){return x.p===cur}))cur=s.pages[0].p;
+  sel.value=cur;
+  if(cur!==S.page){S.page=cur;S.kind=kindOf(cur);navigate(false)}
+}
+$('page').onchange=function(){S.page=this.value;S.kind=kindOf(this.value);navigate(false)};
+$('addr').addEventListener('keydown',function(e){if(e.key==='Enter'){var v=this.value.trim()||'/';if(v.charAt(0)!=='/')v='/'+v;S.page=v;navigate(false)}});
+$('reload').onclick=function(){navigate(true)};
+
+// ---------- comment mode + popover
+function setMode(on){S.mode=on;$('mode').classList.toggle('on',on);$('hint').style.display=on?'block':'none';toFrame({t:'mode',on:on});if(!on)closePop()}
+function closePop(){pop.style.display='none';S.pending=null}
+$('mode').onclick=function(){setMode(!S.mode)};
+function keys(e){
+  if(e.key==='Escape'){if(pop.style.display==='block')closePop();else setMode(false);return}
+  var t=e.target;if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'||t.tagName==='SELECT'))return;
+  if((e.key==='c'||e.key==='C')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setMode(!S.mode)}
+}
+document.addEventListener('keydown',keys);
+function describe(p){
+  if(p.kind==='image')return 'Image '+p.media.x+'%, '+p.media.y+'%';
+  if(p.kind==='video')return 'Video at '+p.media.t+'s ('+p.media.x+'%, '+p.media.y+'%)';
+  if(p.kind==='pdf')return 'PDF page '+p.media.page+(p.media.near?' near "'+p.media.near+'"':'');
+  return '<'+p.info.tag+'> '+(p.info.text||p.info.selector);
+}
+function openPop(m){
+  S.pending=m;
+  var fr=frame.getBoundingClientRect(),sr=$('stage').getBoundingClientRect();
+  var x=fr.left-sr.left+(m.x||40)+12,y=fr.top-sr.top+(m.y||40)+12;
+  x=Math.max(8,Math.min(x,sr.width-326));y=Math.max(8,Math.min(y,sr.height-230));
+  pop.style.left=x+'px';pop.style.top=y+'px';pop.style.display='block';
+  $('popsel').textContent=describe(m);
+  var im=$('popimg');if(m.crop){im.src=m.crop;im.style.display='block'}else im.style.display='none';
+  popta.value='';popta.focus();
+}
+function submit(){
+  var t=popta.value.trim(),m=S.pending;if(!t||!m)return;
+  var b={kind:m.kind,page:S.page,comment:t,crop:m.crop||null};
+  if(m.kind==='dom'){b.selector=m.info.selector;b.tag=m.info.tag;b.text=m.info.text;b.html=m.info.html;b.rect=m.info.rect}
+  else{b.media=m.media;b.text=m.text||'';b.tag=m.kind}
+  $('popok').disabled=true;
+  api('/api/comments',b).then(function(c){$('popok').disabled=false;closePop();S.selected=c.id;return load()}).then(function(){render();sendPins()}).catch(function(){$('popok').disabled=false});
+}
+$('popok').onclick=submit;$('popcancel').onclick=closePop;
+popta.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();submit()}});
+
+// ---------- selecting a comment
+function select(id,doPoint){
+  S.selected=id;var c=S.state.comments.filter(function(x){return x.id===id})[0];
+  if(c&&c.page!==S.page){
+    S.page=c.page;
+    if(!isProxy()){S.kind=kindOf(c.page);$('page').value=c.page}
+    navigate(false,function(){point(c)});
+  }else if(c&&doPoint)point(c);
+  render();sendPins();
+}
+
+// ---------- sidebar
+function tab(n){
+  S.tab=n;['comments','activity','taste'].forEach(function(k,i){$(k).style.display=(i+1)===n?'block':'none';$('t'+(i+1)).className=(i+1)===n?'sel':''});
+  if(n===3)loadTaste();
+}
+$('t1').onclick=function(){tab(1)};$('t2').onclick=function(){tab(2)};$('t3').onclick=function(){tab(3)};
+function whereText(c){
+  var m=c.media||{};
+  if(c.kind==='image')return 'image '+m.x+'%, '+m.y+'%';
+  if(c.kind==='video')return 'video '+m.t+'s';
+  if(c.kind==='pdf')return 'pdf p.'+m.page+(m.near?' near "'+m.near+'"':'');
+  return '<'+c.tag+'> '+(c.text||c.selector);
+}
+function card(c){
+  var d=el('div','card'+(c.status==='resolved'?' resolved':''));
+  var top=el('div','top');top.appendChild(el('b',null,'#'+c.id));top.appendChild(el('span','badge '+c.status,c.status));
+  if(c.kind&&c.kind!=='dom')top.appendChild(el('span','badge kind',c.kind));
+  top.appendChild(el('span',null,c.page));var sp=el('span');sp.style.flex='1';top.appendChild(sp);top.appendChild(el('span',null,ago(c.created)));
+  d.appendChild(top);
+  d.appendChild(el('div','el',whereText(c)));
+  if(c.crop){var im=el('img','crop');im.src='/api/crop/'+c.id;im.alt='';d.appendChild(im)}
+  d.appendChild(el('div','txt',c.comment));
+  (c.replies||[]).forEach(function(r){var x=el('div','reply');x.appendChild(el('b',null,r.by+' - '+ago(r.t)));x.appendChild(el('div',null,r.text));d.appendChild(x)});
+  if(c.resolved_note){var x=el('div','reply');x.appendChild(el('b',null,'resolved'));x.appendChild(el('div',null,c.resolved_note));d.appendChild(x)}
+  var a=el('div','acts');
+  if(c.status==='open'){var b=el('button',null,'Resolve');b.onclick=function(e){e.stopPropagation();act(c.id,'resolve',{text:'resolved in the review window',by:'user'})};a.appendChild(b)}
+  else{var b2=el('button',null,'Reopen');b2.onclick=function(e){e.stopPropagation();act(c.id,'reopen')};a.appendChild(b2)}
+  var r=el('button',null,'Reply');r.onclick=function(e){e.stopPropagation();var t=prompt('Reply to #'+c.id);if(t)act(c.id,'reply',{text:t,by:'user'})};a.appendChild(r);
+  if(c.commit){
+    var df=el('button',null,'Diff');df.onclick=function(e){e.stopPropagation();toggleDiff(c.id,d)};a.appendChild(df);
+    var un=el('button',null,'Undo');un.onclick=function(e){e.stopPropagation();if(confirm('Revert the change made for #'+c.id+'?'))api('/api/comments/'+c.id+'/revert',{}).then(function(r){if(r.error)alert(r.error);return load()}).then(function(){render();sendPins();navigate(true)})};a.appendChild(un);
+  }
+  var x2=el('button',null,'Delete');x2.onclick=function(e){e.stopPropagation();if(confirm('Delete comment #'+c.id+'?'))act(c.id,'delete')};a.appendChild(x2);
+  d.appendChild(a);
+  if(S.diffs[c.id]){d.appendChild(el('pre','diff',S.diffs[c.id]))}
+  d.onclick=function(){select(c.id,true)};
+  return d;
+}
+function toggleDiff(id){
+  if(S.diffs[id]){delete S.diffs[id];render();return}
+  fetch('/api/diff/'+id).then(function(r){return r.text()}).then(function(t){S.diffs[id]=t||'(no changes recorded)';render()});
+}
+function act(id,a,body){api('/api/comments/'+id+'/'+a,body||{}).then(load).then(function(){render();sendPins()})}
+
+function render(){
+  var s=S.state;if(!s)return;
+  var open=s.comments.filter(function(c){return c.status==='open'}),done=s.comments.filter(function(c){return c.status!=='open'});
+  $('count').textContent=open.length+' open';
+  var run=s.run||{},busy=run.running===true;
+  $('send').disabled=busy||!open.length;$('send').textContent=busy?'Hermes is working...':('Send to Hermes'+(open.length?' ('+open.length+')':''));
+  var rb=$('runbar');
+  if(busy){rb.style.display='block';rb.textContent='Hermes is working on your comments. Changes appear here live.'}
+  else if(run.finished&&(s.now-run.finished)<600){rb.style.display='block';rb.textContent='Hermes finished (exit '+run.exit+'). '+(run.open_after||0)+' comment(s) still open.'}
+  else rb.style.display='none';
+  var box=$('comments');box.innerHTML='';
+  if(!s.comments.length)box.appendChild(el('div','empty','No comments yet. Turn on Comment mode (press C) and click anything in the preview: a page element, a spot on an image, a video frame, a PDF page.'));
+  open.forEach(function(c){box.appendChild(card(c))});
+  if(done.length){
+    var t=el('button',null,(S.showResolved?'Hide':'Show')+' '+done.length+' resolved');t.onclick=function(){S.showResolved=!S.showResolved;render()};box.appendChild(t);
+    if(S.showResolved){var w=el('div');w.style.marginTop='8px';done.forEach(function(c){w.appendChild(card(c))});box.appendChild(w)}
+  }
+  var act=$('activity');act.innerHTML='';
+  var p=s.progress||{};
+  if(s.run_tail&&(busy||run.finished)){act.appendChild(el('div','sec','Hermes run output'));act.appendChild(el('pre','tail',s.run_tail))}
+  if(p.total){act.appendChild(el('div','sec','Project progress'));act.appendChild(el('div',null,p.done+' of '+p.total+' tasks done'));
+    var bar=el('div','bar');var i=el('i');i.style.width=Math.round(100*p.done/p.total)+'%';bar.appendChild(i);act.appendChild(bar);
+    if(p.next)act.appendChild(el('div','empty','Next: '+p.next))}
+  act.appendChild(el('div','sec','Agent notes'));
+  if(!s.activity.length)act.appendChild(el('div','empty','No notes yet. The agent can post with: skysight note "text"'));
+  s.activity.slice().reverse().forEach(function(a){var r=el('div','row2');r.appendChild(el('span','k',ago(a.t)));r.appendChild(el('span',null,a.by+': '+a.text));act.appendChild(r)});
+  act.appendChild(el('div','sec','File changes'));
+  if(!s.changes.length)act.appendChild(el('div','empty','Waiting for changes. This view reloads by itself when files change.'));
+  s.changes.forEach(function(c){var r=el('div','row2');r.appendChild(el('span','k',ago(c.t)));r.appendChild(el('span',null,c.kind+' '+c.path));act.appendChild(r)});
+  if(p.log&&p.log.length){act.appendChild(el('div','sec','Project log'));p.log.forEach(function(l){act.appendChild(el('div','row2',l))})}
+}
+
+// ---------- taste profile
+function loadTaste(){fetch('/api/taste').then(function(r){return r.json()}).then(function(t){S.taste=t;renderTaste()})}
+function renderTaste(){
+  var box=$('taste');box.innerHTML='';var t=S.taste||{rules:[],suggestions:[]};
+  box.appendChild(el('div','sec','Your taste profile'));
+  box.appendChild(el('div','empty','Rules Hermes follows in every project. They come from your feedback; add or remove them here.'));
+  if(!t.rules.length)box.appendChild(el('div','empty','No rules yet.'));
+  t.rules.forEach(function(r){var d=el('div','rule');d.appendChild(el('span',null,r.text));var x=el('button',null,'Remove');x.onclick=function(){api('/api/taste/rm',{id:r.id}).then(loadTaste)};d.appendChild(x);box.appendChild(d)});
+  var row=el('div');row.style.cssText='display:flex;gap:6px;margin-top:10px';var inp=el('input');inp.type='text';inp.placeholder='Add a rule, e.g. Buttons should be large and green';inp.style.flex='1';
+  var add=el('button','primary','Add');add.onclick=function(){if(inp.value.trim())api('/api/taste/add',{text:inp.value.trim()}).then(function(r){if(r.error)alert(r.error);loadTaste()})};
+  row.appendChild(inp);row.appendChild(add);box.appendChild(row);
+  box.appendChild(el('div','sec','Suggested from your comments'));
+  if(!t.suggestions.length)box.appendChild(el('div','empty','No repeated feedback yet. A theme needs 2 or more comments.'));
+  t.suggestions.forEach(function(sg){var d=el('div','rule');var sp=el('span',null,sg.text+'  ('+sg.count+' comments, e.g. "'+(sg.examples[0]||'')+'")');d.appendChild(sp);
+    var b=el('button',null,'Add');b.onclick=function(){api('/api/taste/add',{text:sg.text,key:sg.key}).then(loadTaste)};d.appendChild(b);box.appendChild(d)});
+}
+
+// ---------- send to Hermes
+$('send').onclick=function(){api('/api/send',{}).then(function(r){if(r.error)alert(r.error);return load()}).then(render)};
+
+// ---------- live updates (SSE)
+var timer=null;
+function refresh(){
+  return load().then(function(s){
+    var fsChanged=S.fs!==-1&&s.fs!==S.fs,navChanged=S.nav!==-1&&s.nav!==S.nav;S.fs=s.fs;S.cm=s.cm;S.nav=s.nav;
+    fillPages();render();
+    if(navChanged&&S.navPage){var pg=S.navPage;S.navPage=null;if(pg!==S.page){S.page=pg;if(!isProxy()){S.kind=kindOf(pg);$('page').value=pg}navigate(false)}}
+    if(fsChanged&&!isProxy()){clearTimeout(timer);timer=setTimeout(function(){navigate(true)},250)}else sendPins();
+    if(S.tab===3)loadTaste();
+  });
+}
+function connect(){
+  var es=new EventSource('/events'),lv=$('live');
+  es.onopen=function(){lv.className='up';lv.lastChild.textContent='live'};
+  es.onmessage=function(e){var m=JSON.parse(e.data);if(m.nav!==S.nav&&m.page)S.navPage=m.page;if(m.fs!==S.fs||m.cm!==S.cm||m.nav!==S.nav)refresh()};
+  es.onerror=function(){lv.className='';lv.lastChild.textContent='reconnecting'};
+}
+refresh().then(connect);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SkySight viewer</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+html,body{margin:0;background:#17171a;color:#ecebe6;font:13px system-ui,sans-serif;min-height:100%}
+#wrap{position:relative;display:block;width:max-content;max-width:100%;margin:0 auto}
+#stage{padding:18px;text-align:center}
+img#img,video#v{max-width:100%;display:block;margin:0 auto;background:#000}
+.pinlayer{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;border-radius:99px;background:#e8a63a;color:#111;font:600 11px/22px system-ui,sans-serif;text-align:center;padding:0 5px;cursor:pointer;pointer-events:auto;box-shadow:0 1px 6px rgba(0,0,0,.6)}
+.pin.sel{background:#6aa5ff;transform:translate(-50%,-50%) scale(1.25)}
+#ring{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #6aa5ff;border-radius:50%;pointer-events:none;display:none;z-index:9}
+.mode, .mode *{cursor:crosshair!important}
+#ov{position:absolute;left:0;top:0;right:0;bottom:48px;display:none}
+#ticks{position:relative;height:18px;margin:8px auto 0;background:#26262b;border-radius:4px;max-width:100%}
+.tick{position:absolute;top:0;width:10px;height:18px;margin-left:-5px;background:#e8a63a;border-radius:3px;cursor:pointer;font:600 9px/18px system-ui;color:#111;text-align:center}
+#pages{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px}
+.page{position:relative;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.6)}
+.page canvas{display:block}
+#msg{padding:30px;text-align:center;color:#9b9aa3}
+</style></head>
+<body>
+<div id="ring"></div>
+<div id="msg">Loading...</div>
+<div id="stage" style="display:none"></div>
+<div id="pages"></div>
+<script type="module">
+var Q = new URLSearchParams(location.search), K = Q.get('k'), F = Q.get('f') || '';
+var MODE = false, PINS = [], SEL = null;
+var url = '/preview/' + F.split('/').map(encodeURIComponent).join('/');
+function post(m) { m.sky = 1; try { window.parent.postMessage(m, '*'); } catch (e) {} }
+var ring = document.getElementById('ring'), stage = document.getElementById('stage'), msg = document.getElementById('msg');
+function setMode(on) { MODE = on; document.documentElement.classList.toggle('mode', on); if (!on) ring.style.display = 'none'; if (typeof onMode === 'function') onMode(); }
+document.addEventListener('mousemove', function (e) { if (MODE) { ring.style.display = 'block'; ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; } });
+document.addEventListener('keydown', function (e) { post({ t: 'key', key: e.key, ctrl: e.ctrlKey || e.metaKey }); }, true);
+function cropFrom(src, sx, sy, sw, sh, fx, fy) {
+  try {
+    var c = document.createElement('canvas'); c.width = 256; c.height = 256; var g = c.getContext('2d');
+    g.fillStyle = '#222'; g.fillRect(0, 0, 256, 256);
+    g.drawImage(src, Math.max(0, sx), Math.max(0, sy), sw, sh, 0, 0, 256, 256);
+    g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.beginPath(); g.arc(fx * 256, fy * 256, 16, 0, 7); g.stroke();
+    return c.toDataURL('image/png');
+  } catch (e) { return null; }
+}
+var onMode, renderPins, onMsg;
+window.addEventListener('message', function (e) {
+  var m = e.data; if (!m || !m.sky || e.source !== window.parent) return;
+  if (m.t === 'mode') setMode(!!m.on);
+  else if (m.t === 'pins') { PINS = m.pins || []; SEL = m.selected; if (renderPins) renderPins(); }
+  else if (onMsg) onMsg(m);
+});
+function pinEl(c, x, y) {
+  var p = document.createElement('div'); p.className = 'pin' + (SEL === c.id ? ' sel' : ''); p.textContent = c.id; p.title = c.comment || '';
+  p.style.left = x + '%'; p.style.top = y + '%'; p.onclick = function (ev) { ev.stopPropagation(); post({ t: 'pin', id: c.id }); }; return p;
+}
+function fail(t) { msg.textContent = t; }
+
+if (K === 'image') {
+  stage.style.display = 'block'; msg.style.display = 'none';
+  stage.innerHTML = '<div id="wrap"><img id="img" alt=""><div class="pinlayer" id="pl"></div></div>';
+  var img = document.getElementById('img'), pl = document.getElementById('pl');
+  img.onerror = function () { stage.style.display = 'none'; msg.style.display = 'block'; fail('Could not load ' + F); };
+  img.onload = function () { post({ t: 'ready', kind: 'image', url: F, title: F }); renderPins(); };
+  img.src = url + '?_=' + Date.now();
+  renderPins = function () { pl.innerHTML = ''; PINS.forEach(function (c) { if (c.media && c.page === F) pl.appendChild(pinEl(c, c.media.x, c.media.y)); }); };
+  img.addEventListener('click', function (ev) {
+    if (!MODE) return; ev.preventDefault();
+    var r = img.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+    var side = Math.max(60, img.naturalWidth * 0.25), crop = cropFrom(img, x * img.naturalWidth - side / 2, y * img.naturalHeight - side / 2, side, side, 0.5, 0.5);
+    post({ t: 'pick', kind: 'image', media: { x: +(x * 100).toFixed(1), y: +(y * 100).toFixed(1), w: img.naturalWidth, h: img.naturalHeight }, crop: crop, x: ev.clientX, y: ev.clientY });
+  });
+  onMsg = function (m) { if (m.t === 'flash') { img.style.outline = '3px solid #6aa5ff'; setTimeout(function () { img.style.outline = ''; }, 1200); } };
+} else if (K === 'video') {
+  stage.style.display = 'block'; msg.style.display = 'none';
+  stage.innerHTML = '<div id="wrap"><video id="v" controls preload="metadata"></video><div class="pinlayer" id="pl"></div><div id="ov"></div></div><div id="ticks"></div>';
+  var v = document.getElementById('v'), pl2 = document.getElementById('pl'), ov = document.getElementById('ov'), ticks = document.getElementById('ticks');
+  v.onerror = function () { stage.style.display = 'none'; msg.style.display = 'block'; fail('Could not play ' + F); };
+  v.src = url;
+  function frameBox() {
+    var w = v.clientWidth, h = v.clientHeight, vw = v.videoWidth || w, vh = v.videoHeight || h, s = Math.min(w / vw, h / vh), fw = vw * s, fh = vh * s;
+    return { l: (w - fw) / 2, t: (h - fh) / 2, w: fw, h: fh, W: w, H: h };
+  }
+  renderPins = function () {
+    pl2.innerHTML = ''; ticks.innerHTML = '';
+    var b = frameBox(), dur = v.duration || 0;
+    PINS.forEach(function (c) {
+      if (!c.media || c.page !== F || c.media.t == null) return;
+      if (dur) { var tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = (c.media.t / dur * 100) + '%'; tk.textContent = c.id; tk.title = c.comment || ''; tk.onclick = function () { v.currentTime = c.media.t; v.pause(); post({ t: 'pin', id: c.id }); }; ticks.appendChild(tk); }
+      if (Math.abs(v.currentTime - c.media.t) < 2) { var px = (b.l + c.media.x / 100 * b.w) / b.W * 100, py = (b.t + c.media.y / 100 * b.h) / b.H * 100; pl2.appendChild(pinEl(c, px, py)); }
+    });
+  };
+  v.addEventListener('loadedmetadata', function () { post({ t: 'ready', kind: 'video', url: F, title: F }); renderPins(); });
+  v.addEventListener('timeupdate', renderPins); v.addEventListener('seeked', renderPins); window.addEventListener('resize', renderPins);
+  onMode = function () { ov.style.display = MODE ? 'block' : 'none'; };
+  ov.addEventListener('click', function (ev) {
+    var vr = v.getBoundingClientRect(), b = frameBox(), px = ev.clientX - vr.left - b.l, py = ev.clientY - vr.top - b.t;
+    if (px < 0 || py < 0 || px > b.w || py > b.h) return;
+    var x = px / b.w, y = py / b.h; v.pause();
+    var vw = v.videoWidth, vh = v.videoHeight, side = Math.max(80, vw * 0.25), crop = cropFrom(v, x * vw - side / 2, y * vh - side / 2, side, side, 0.5, 0.5);
+    post({ t: 'pick', kind: 'video', media: { x: +(x * 100).toFixed(1), y: +(y * 100).toFixed(1), t: +v.currentTime.toFixed(2), w: vw, h: vh }, crop: crop, x: ev.clientX, y: ev.clientY });
+  });
+  onMsg = function (m) { if (m.t === 'seek') { v.currentTime = m.time || 0; v.pause(); } };
+} else if (K === 'pdf') {
+  var lib = await import('/__sky/pdf.min.mjs');
+  lib.GlobalWorkerOptions.workerSrc = '/__sky/pdf.worker.min.mjs';
+  var pdf;
+  try { pdf = await lib.getDocument(url + '?_=' + Date.now()).promise; } catch (e) { fail('Could not open ' + F + ': ' + e.message); throw e; }
+  msg.style.display = 'none';
+  var host = document.getElementById('pages'), W = Math.min(window.innerWidth - 40, 920), pages = {};
+  var io = new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) draw(+en.target.dataset.p); }); }, { rootMargin: '600px' });
+  function draw(n) { var pg = pages[n]; if (!pg) return Promise.resolve(); if (!pg.p) pg.p = doDraw(n, pg); return pg.p; }
+  async function doDraw(n, pg) {
+    var page = await pdf.getPage(n), vp = page.getViewport({ scale: pg.scale }), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cv = document.createElement('canvas'); cv.width = vp.width * dpr; cv.height = vp.height * dpr; cv.style.width = vp.width + 'px'; cv.style.height = vp.height + 'px';
+    pg.el.insertBefore(cv, pg.el.firstChild); pg.canvas = cv; pg.page = page; pg.vp = vp;
+    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp, transform: [dpr, 0, 0, dpr, 0, 0] }).promise;
+  }
+  for (var n = 1; n <= Math.min(pdf.numPages, 80); n++) {
+    var p1 = await pdf.getPage(n), v1 = p1.getViewport({ scale: 1 }), sc = W / v1.width, el = document.createElement('div');
+    el.className = 'page'; el.dataset.p = n; el.style.width = (v1.width * sc) + 'px'; el.style.height = (v1.height * sc) + 'px';
+    var pl3 = document.createElement('div'); pl3.className = 'pinlayer'; el.appendChild(pl3);
+    host.appendChild(el); pages[n] = { el: el, scale: sc, pl: pl3, done: false }; io.observe(el);
+  }
+  post({ t: 'ready', kind: 'pdf', url: F, title: F + ' (' + pdf.numPages + ' pages)' });
+  renderPins = function () {
+    Object.keys(pages).forEach(function (k) { pages[k].pl.innerHTML = ''; });
+    PINS.forEach(function (c) { if (c.media && c.page === F && pages[c.media.page]) pages[c.media.page].pl.appendChild(pinEl(c, c.media.x, c.media.y)); });
+  };
+  renderPins();
+  async function nearText(pg, x, y) {
+    try {
+      var tc = await pg.page.getTextContent(), best = null, bd = 1e9;
+      tc.items.forEach(function (it, i) {
+        if (!it.str || !it.str.trim()) return;
+        var t = lib.Util.transform(pg.vp.transform, it.transform), w = it.width * pg.scale, h = Math.abs(it.height * pg.scale) || 10;
+        var l = t[4], top = t[5] - h, dx = x < l ? l - x : x > l + w ? x - l - w : 0, dy = y < top ? top - y : y > t[5] ? y - t[5] : 0, dist = Math.hypot(dx, dy);
+        if (dist < bd) { bd = dist; best = i; }
+      });
+      if (best == null || bd > 60) return '';
+      return tc.items.slice(best, best + 4).map(function (i) { return i.str; }).join(' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+    } catch (e) { return ''; }
+  }
+  host.addEventListener('click', async function (ev) {
+    if (!MODE) return; var pe = ev.target.closest('.page'); if (!pe) return; ev.preventDefault();
+    var n = +pe.dataset.p, pg = pages[n]; await draw(n);
+    var r = pe.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
+    var near = await nearText(pg, fx * pg.vp.width, fy * pg.vp.height), cv = pg.canvas, side = cv.width * 0.3;
+    var crop = cropFrom(cv, fx * cv.width - side / 2, fy * cv.height - side / 2, side, side, 0.5, 0.5);
+    post({ t: 'pick', kind: 'pdf', media: { x: +(fx * 100).toFixed(1), y: +(fy * 100).toFixed(1), page: n, near: near }, crop: crop, x: ev.clientX, y: ev.clientY, text: near });
+  });
+  onMsg = function (m) { if (m.t === 'seek' && pages[m.page]) pages[m.page].el.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+} else {
+  fail('SkySight cannot preview this file type.');
+}
+</script>
+</body></html>

@@ -1,0 +1,22 @@
+[package]
+name = "skysight"
+version = "0.2.0"
+edition = "2024"
+description = "Live review window for local AI agents: click to comment on pages, images, video, PDFs and running apps"
+license = "MIT"
+repository = "https://github.com/thymo69/SkySight"
+readme = "README.md"
+keywords = ["agent", "review", "preview", "comments", "local"]
+categories = ["development-tools"]
+
+[dependencies]
+serde_json = "1.0.154"
+
+[[bin]]
+name = "skysight"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

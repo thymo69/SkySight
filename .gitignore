@@ -1,0 +1,5 @@
+/target
+# Release binaries are not committed: a local build embeds your user name in Rust library paths.
+/dist/skysight.exe
+*.exe
+.skysight/
