@@ -304,7 +304,11 @@ function render(){
   $('send').disabled=busy||!open.length;$('send').textContent=busy?'Hermes is working...':('Send to Hermes'+(open.length?' ('+open.length+')':''));
   var rb=$('runbar');
   if(busy){rb.style.display='block';rb.textContent='Hermes is working on your comments. Changes appear here live.'}
-  else if(run.finished&&(s.now-run.finished)<600){rb.style.display='block';rb.textContent='Hermes finished (exit '+run.exit+'). '+(run.open_after||0)+' comment(s) still open.'}
+  else if(run.finished&&(s.now-run.finished)<600){
+    rb.style.display='block';
+    var why='';if(run.exit!==0&&s.run_tail){var ls=s.run_tail.split('\n').filter(function(x){return x.trim()});why=' Reason: '+(ls[ls.length-1]||'').slice(0,200)}
+    rb.textContent='Hermes finished (exit '+run.exit+'): '+(run.resolved||0)+' resolved, '+(run.asked||0)+' asked a question, '+(run.untouched||0)+' untouched.'+why;
+  }
   else rb.style.display='none';
   var box=$('comments');box.innerHTML='';
   if(!s.comments.length)box.appendChild(el('div','empty','No comments yet. Turn on Comment mode (press C) and click anything in the preview: a page element, a spot on an image, a video frame, a PDF page.'));

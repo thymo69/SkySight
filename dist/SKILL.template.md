@@ -39,7 +39,7 @@ Data is stored in `<project>/.skysight/` and is never committed. The server list
 ## Review loop (follow it in order)
 1. `skysight todo`. Read every open comment, its source hint and the taste rules.
 2. If a comment is vague ("make this nicer", "not sure about this"), do NOT guess: `skysight reply <id> "one short question"` and leave it open.
-3. Make the edit in the source file the hint points to (the window reloads by itself). For an image or video comment, the crop image shows the spot: change the prompt or script that made the file and regenerate it with the tools you have; do not edit the media by hand.
+3. Make the edit in the source file the hint points to (the window reloads by itself). For a PDF, image or video comment, the crop image shows the spot: change the script, HTML or prompt that made the file and regenerate it; do not edit the media by hand. If you cannot find that source within 2 commands, do NOT hand-edit the binary file: `skysight reply <id> "where is the source file, or should I rebuild it from scratch?"` and move on. After two failed attempts at the same thing, stop, reply on that comment with what failed, and continue with the next one.
 3b. If an edit fails with "could not find a match", re-read the file first (it may use CRLF line endings or a BOM) and edit one line at a time; do not give up silently.
 4. Check the result (re-read the changed lines, run the project's check if there is one).
 5. Only then `skysight resolve <id> "what changed"`. Never resolve something you did not act on; never delete comments.
