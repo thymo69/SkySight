@@ -26,8 +26,13 @@ button.on,button.primary{background:var(--acc);border-color:var(--acc);color:var
 #live.up i{background:var(--ok)}
 #runbar{display:none;padding:5px 12px;font-size:12px;background:var(--accbg);color:var(--ink);border-bottom:1px solid var(--line)}
 #main{flex:1;display:flex;min-height:0}
-#stage{flex:1;position:relative;min-width:0;background:#17171a}
-#frame{width:100%;height:100%;border:0;display:block;background:#fff}
+#stage{flex:1;position:relative;min-width:0;background:#17171a;overflow:hidden}
+#frame{width:100%;height:100%;border:0;display:block;background:#fff;transform-origin:0 0}
+.zoom{display:inline-flex}
+.zoom button{border-radius:0;padding:5px 9px;margin-left:-1px}
+.zoom button:first-child{border-radius:6px 0 0 6px;margin-left:0}
+.zoom button:last-child{border-radius:0 6px 6px 0}
+#zlabel{min-width:52px;text-align:center}
 #hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--acc);color:var(--onacc);padding:5px 12px;border-radius:99px;font-size:12px;display:none;pointer-events:none;z-index:5}
 #pop{position:absolute;z-index:10;width:310px;background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);display:none}
 #pop .sel{font-size:11px;color:var(--mut);margin-bottom:6px;word-break:break-all;max-height:42px;overflow:hidden}
@@ -73,6 +78,9 @@ pre.tail{white-space:pre-wrap;font:11px/1.4 ui-monospace,Consolas,monospace;back
   <input type="text" id="addr" placeholder="/path of the running app" style="display:none">
   <button id="mode" title="Toggle comment mode (C)">Comment mode (C)</button>
   <button id="reload" title="Reload the preview">Reload</button>
+  <span class="zoom" title="Preview zoom: + / - / 0 keys, or Ctrl+wheel over the preview">
+    <button id="zout" aria-label="Zoom out">&minus;</button><button id="zlabel" title="Reset to 100%">100%</button><button id="zin" aria-label="Zoom in">+</button><button id="zfit" title="Fit the page width">Fit</button>
+  </span>
   <span class="sp"></span>
   <button id="send" class="primary" title="Hand all open comments to Hermes in one turn">Send to Hermes</button>
   <button id="theme" title="Switch between dark and light">Light</button>
@@ -98,7 +106,7 @@ pre.tail{white-space:pre-wrap;font:11px/1.4 ui-monospace,Consolas,monospace;back
 (function(){
 var $=function(i){return document.getElementById(i)};
 var frame=$('frame'),pop=$('pop'),popta=$('popta');
-var S={page:'',kind:'html',mode:false,state:null,fs:-1,cm:-1,nav:-1,pending:null,selected:null,showResolved:false,ready:false,restore:null,after:null,tab:1,taste:null,diffs:{}};
+var S={zoom:1,page:'',kind:'html',mode:false,state:null,fs:-1,cm:-1,nav:-1,pending:null,selected:null,showResolved:false,ready:false,restore:null,after:null,tab:1,taste:null,diffs:{}};
 var HDR={'Content-Type':'application/json','X-SkySight':'1'};
 
 function api(path,body){return fetch(path,{method:'POST',headers:HDR,body:JSON.stringify(body||{})}).then(function(r){return r.json()})}
@@ -118,8 +126,28 @@ function frameSrc(){
   if(S.kind==='html')return '/preview/'+S.page.split('/').map(encodeURIComponent).join('/')+'?_='+Date.now();
   return '/view?k='+S.kind+'&f='+encodeURIComponent(S.page);
 }
+// ---------- preview zoom (scales only the preview; Ctrl +/- still zooms the whole window)
+var ZLEVELS=[0.25,0.33,0.5,0.67,0.75,0.8,0.9,1,1.1,1.25,1.5,1.75,2,2.5,3];
+function zkey(){return 'skysight-zoom:'+(isProxy()?'app:':'')+(S.page||'')}
+function loadZoom(){try{var v=parseFloat(localStorage.getItem(zkey()));if(v>=0.2&&v<=3.2)return v}catch(e){}return 1}
+function saveZoom(){try{if(S.zoom===1)localStorage.removeItem(zkey());else localStorage.setItem(zkey(),String(S.zoom))}catch(e){}}
+function applyZoom(){
+  var z=S.zoom;frame.style.transform=z===1?'':'scale('+z+')';frame.style.width=(100/z)+'%';frame.style.height=(100/z)+'%';
+  $('zlabel').textContent=Math.round(z*100)+'%';
+}
+function setZoom(z,keepSave){S.zoom=Math.max(0.25,Math.min(3,Math.round(z*100)/100));applyZoom();if(!keepSave)saveZoom();if(pop.style.display==='block')closePop()}
+function zoomBy(dir){
+  var i=0,best=1e9;ZLEVELS.forEach(function(l,k){var d=Math.abs(l-S.zoom);if(d<best){best=d;i=k}});
+  if(dir>0&&ZLEVELS[i]<=S.zoom+0.001)i++;else if(dir<0&&ZLEVELS[i]>=S.zoom-0.001)i--;
+  setZoom(ZLEVELS[Math.max(0,Math.min(ZLEVELS.length-1,i))]);
+}
+function fitWidth(){setZoom(1);setTimeout(function(){toFrame({t:'measure'})},200)}
+$('zin').onclick=function(){zoomBy(1)};$('zout').onclick=function(){zoomBy(-1)};$('zlabel').onclick=function(){setZoom(1)};$('zfit').onclick=fitWidth;
+$('stage').addEventListener('wheel',function(e){if(e.ctrlKey||e.metaKey){e.preventDefault();zoomBy(e.deltaY<0?1:-1)}},{passive:false});
+
 function navigate(keep,after){
   if(!isProxy()&&!S.page)return;
+  S.zoom=loadZoom();applyZoom();
   S.ready=false;S.restore=keep?S.scroll:null;S.after=after||null;
   if(isProxy()){$('addr').value=S.page||'/'}
   frame.src=frameSrc();
@@ -143,6 +171,8 @@ window.addEventListener('message',function(e){
     if(S.after){var a=S.after;S.after=null;setTimeout(a,150)}
   }else if(m.t==='nav'&&isProxy()){S.page=m.url.split('#')[0];$('addr').value=S.page;sendPins()}
   else if(m.t==='scroll'){S.scroll=[m.x,m.y]}
+  else if(m.t==='wheel'){zoomBy(m.dy<0?1:-1)}
+  else if(m.t==='size'){var sw=$('stage').clientWidth,cw=m.w||sw;if(cw>sw*1.01)setZoom(sw/cw);else setZoom(1)}
   else if(m.t==='pin'){select(m.id,false)}
   else if(m.t==='key'){keys({key:m.key,ctrlKey:m.ctrl,target:document.body,fromFrame:true})}
   else if(m.t==='pick'){openPop(m)}
@@ -176,6 +206,9 @@ function keys(e){
   if(e.key==='Escape'){if(pop.style.display==='block')closePop();else setMode(false);return}
   var t=e.target;if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT'||t.tagName==='SELECT'))return;
   if((e.key==='c'||e.key==='C')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setMode(!S.mode)}
+  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    if(e.key==='+'||e.key==='='){zoomBy(1)}else if(e.key==='-'||e.key==='_'){zoomBy(-1)}else if(e.key==='0'){setZoom(1)}
+  }
 }
 document.addEventListener('keydown',keys);
 function describe(p){
@@ -187,7 +220,7 @@ function describe(p){
 function openPop(m){
   S.pending=m;
   var fr=frame.getBoundingClientRect(),sr=$('stage').getBoundingClientRect();
-  var x=fr.left-sr.left+(m.x||40)+12,y=fr.top-sr.top+(m.y||40)+12;
+  var x=fr.left-sr.left+(m.x||40)*S.zoom+12,y=fr.top-sr.top+(m.y||40)*S.zoom+12;
   x=Math.max(8,Math.min(x,sr.width-326));y=Math.max(8,Math.min(y,sr.height-230));
   pop.style.left=x+'px';pop.style.top=y+'px';pop.style.display='block';
   $('popsel').textContent=describe(m);

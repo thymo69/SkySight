@@ -32,6 +32,7 @@ var ring = document.getElementById('ring'), stage = document.getElementById('sta
 function setMode(on) { MODE = on; document.documentElement.classList.toggle('mode', on); if (!on) ring.style.display = 'none'; if (typeof onMode === 'function') onMode(); }
 document.addEventListener('mousemove', function (e) { if (MODE) { ring.style.display = 'block'; ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; } });
 document.addEventListener('keydown', function (e) { post({ t: 'key', key: e.key, ctrl: e.ctrlKey || e.metaKey }); }, true);
+window.addEventListener('wheel', function (e) { if (e.ctrlKey || e.metaKey) { e.preventDefault(); post({ t: 'wheel', dy: e.deltaY }); } }, { passive: false });
 function cropFrom(src, sx, sy, sw, sh, fx, fy) {
   try {
     var c = document.createElement('canvas'); c.width = 256; c.height = 256; var g = c.getContext('2d');
@@ -46,6 +47,7 @@ window.addEventListener('message', function (e) {
   var m = e.data; if (!m || !m.sky || e.source !== window.parent) return;
   if (m.t === 'mode') setMode(!!m.on);
   else if (m.t === 'pins') { PINS = m.pins || []; SEL = m.selected; if (renderPins) renderPins(); }
+  else if (m.t === 'measure') post({ t: 'size', w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight });
   else if (onMsg) onMsg(m);
 });
 function pinEl(c, x, y) {

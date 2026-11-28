@@ -56,6 +56,10 @@
       post({ t: 'key', key: ev.key, ctrl: ev.ctrlKey || ev.metaKey });
     }, true);
 
+    window.addEventListener('wheel', function (ev) {
+      if (ev.ctrlKey || ev.metaKey) { ev.preventDefault(); post({ t: 'wheel', dy: ev.deltaY }); }
+    }, { passive: false });
+
     function render() {
       Array.prototype.forEach.call(document.querySelectorAll('.__sky_pin'), function (p) { p.remove(); });
       PINS.forEach(function (c) {
@@ -77,6 +81,7 @@
         var el = null; try { el = document.querySelector(m.selector); } catch (x) {}
         if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('__sky_flash'); setTimeout(function () { el.classList.remove('__sky_flash'); }, 1400); }
       } else if (m.t === 'scroll') { window.scrollTo(m.x || 0, m.y || 0); }
+      else if (m.t === 'measure') { post({ t: 'size', w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }); }
     });
     setInterval(function () { if (PINS.length) render(); }, 1500);
     window.addEventListener('resize', function () { if (PINS.length) render(); });

@@ -50,6 +50,10 @@ Edge is used only if nothing else is installed. Set `SKYSIGHT_BROWSER` to the fu
 
 In the window press **C**, click anything, and type. Dark by default, with a Light toggle.
 
+**Zoom:** the `-` / `+` buttons in the header, the `+` `-` `0` keys, or Ctrl+wheel over the preview scale the preview (25% to 300%). Click the
+percentage to reset to 100%, or press **Fit** to fit a fixed-width page to the window. Each page remembers its own zoom. Ctrl `+`/`-` (without the
+wheel) still zooms the whole window, including the sidebar, as in any browser. Comments and pins stay correctly placed at every zoom level.
+
 ## How it works
 
 - A localhost-only server (`127.0.0.1`) serves your folder and reloads the page when files change.
