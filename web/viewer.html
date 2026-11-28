@@ -8,6 +8,8 @@ img#img,video#v{max-width:100%;display:block;margin:0 auto;background:#000}
 .pinlayer{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none}
 .pin{position:absolute;transform:translate(-50%,-50%);min-width:22px;height:22px;border-radius:99px;background:#e8a63a;color:#111;font:600 11px/22px system-ui,sans-serif;text-align:center;padding:0 5px;cursor:pointer;pointer-events:auto;box-shadow:0 1px 6px rgba(0,0,0,.6)}
 .pin.sel{background:#6aa5ff;transform:translate(-50%,-50%) scale(1.25)}
+#rb{position:fixed;display:none;border:2px dashed #6aa5ff;background:rgba(106,165,255,.16);pointer-events:none;z-index:9}
+.region{position:absolute;border:2px dashed #e8a63a;background:rgba(232,166,58,.1);pointer-events:none}
 #ring{position:fixed;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #6aa5ff;border-radius:50%;pointer-events:none;display:none;z-index:9}
 .mode, .mode *{cursor:crosshair!important}
 #ov{position:absolute;left:0;top:0;right:0;bottom:48px;display:none}
@@ -19,7 +21,7 @@ img#img,video#v{max-width:100%;display:block;margin:0 auto;background:#000}
 #msg{padding:30px;text-align:center;color:#9b9aa3}
 </style></head>
 <body>
-<div id="ring"></div>
+<div id="ring"></div><div id="rb"></div>
 <div id="msg">Loading...</div>
 <div id="stage" style="display:none"></div>
 <div id="pages"></div>
@@ -42,6 +44,31 @@ function cropFrom(src, sx, sy, sw, sh, fx, fy) {
     return c.toDataURL('image/png');
   } catch (e) { return null; }
 }
+// ---- click and drag draws a selection box (a region) instead of a single point
+var rbEl = document.getElementById('rb'), DRAG = null, SUPPRESS = false;
+function startDrag(ev, cb) { if (!MODE || ev.button !== 0) return; DRAG = { sx: ev.clientX, sy: ev.clientY, on: false, cb: cb }; }
+document.addEventListener('mousemove', function (e) {
+  if (!DRAG) return;
+  if (!DRAG.on && Math.hypot(e.clientX - DRAG.sx, e.clientY - DRAG.sy) > 6) { DRAG.on = true; ring.style.display = 'none'; rbEl.style.display = 'block'; }
+  if (DRAG.on) {
+    rbEl.style.left = Math.min(DRAG.sx, e.clientX) + 'px'; rbEl.style.top = Math.min(DRAG.sy, e.clientY) + 'px';
+    rbEl.style.width = Math.abs(e.clientX - DRAG.sx) + 'px'; rbEl.style.height = Math.abs(e.clientY - DRAG.sy) + 'px';
+  }
+});
+document.addEventListener('mouseup', function (e) {
+  if (!DRAG) return; var d = DRAG; DRAG = null; rbEl.style.display = 'none';
+  if (d.on) { SUPPRESS = true; setTimeout(function () { SUPPRESS = false; }, 80); d.cb(d.sx, d.sy, e.clientX, e.clientY); }
+});
+function cropRegion(src, sx, sy, sw, sh) {
+  try {
+    var sc = Math.min(1, 420 / Math.max(sw, sh, 1)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * sc)); c.height = Math.max(1, Math.round(sh * sc));
+    var g = c.getContext('2d'); g.fillStyle = '#222'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(src, Math.max(0, sx), Math.max(0, sy), sw, sh, 0, 0, c.width, c.height);
+    g.strokeStyle = '#ff3b30'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, c.width - 3, c.height - 3); return c.toDataURL('image/png');
+  } catch (e) { return null; }
+}
+function boxEl(l, t, w, h) { var b = document.createElement('div'); b.className = 'region'; b.style.cssText = 'left:' + l + '%;top:' + t + '%;width:' + w + '%;height:' + h + '%'; return b; }
+function r1(n) { return +n.toFixed(1); }
 var onMode, renderPins, onMsg;
 window.addEventListener('message', function (e) {
   var m = e.data; if (!m || !m.sky || e.source !== window.parent) return;
@@ -63,8 +90,20 @@ if (K === 'image') {
   img.onerror = function () { stage.style.display = 'none'; msg.style.display = 'block'; fail('Could not load ' + F); };
   img.onload = function () { post({ t: 'ready', kind: 'image', url: F, title: F }); renderPins(); };
   img.src = url + '?_=' + Date.now();
-  renderPins = function () { pl.innerHTML = ''; PINS.forEach(function (c) { if (c.media && c.page === F) pl.appendChild(pinEl(c, c.media.x, c.media.y)); }); };
+  renderPins = function () { pl.innerHTML = ''; PINS.forEach(function (c) { if (c.media && c.page === F) { var bx = c.media.box; if (bx) pl.appendChild(boxEl(bx.x, bx.y, bx.w, bx.h)); pl.appendChild(pinEl(c, c.media.x, c.media.y)); } }); };
+  img.draggable = false;
+  img.addEventListener('mousedown', function (ev) {
+    if (!MODE) return; ev.preventDefault();
+    startDrag(ev, function (x0, y0, x1, y1) {
+      var r = img.getBoundingClientRect(), l = Math.max(r.left, Math.min(x0, x1)), t = Math.max(r.top, Math.min(y0, y1)), rr = Math.min(r.right, Math.max(x0, x1)), bb = Math.min(r.bottom, Math.max(y0, y1));
+      if (rr - l < 6 || bb - t < 6) return;
+      var bx = (l - r.left) / r.width * 100, by = (t - r.top) / r.height * 100, bw = (rr - l) / r.width * 100, bh = (bb - t) / r.height * 100, nw = img.naturalWidth, nh = img.naturalHeight;
+      var crop = cropRegion(img, bx / 100 * nw, by / 100 * nh, bw / 100 * nw, bh / 100 * nh);
+      post({ t: 'pick', kind: 'image', media: { x: r1(bx + bw / 2), y: r1(by + bh / 2), w: nw, h: nh, box: { x: r1(bx), y: r1(by), w: r1(bw), h: r1(bh) } }, crop: crop, x: rr, y: bb });
+    });
+  });
   img.addEventListener('click', function (ev) {
+    if (SUPPRESS) return;
     if (!MODE) return; ev.preventDefault();
     var r = img.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
     var side = Math.max(60, img.naturalWidth * 0.25), crop = cropFrom(img, x * img.naturalWidth - side / 2, y * img.naturalHeight - side / 2, side, side, 0.5, 0.5);
@@ -87,13 +126,30 @@ if (K === 'image') {
     PINS.forEach(function (c) {
       if (!c.media || c.page !== F || c.media.t == null) return;
       if (dur) { var tk = document.createElement('div'); tk.className = 'tick'; tk.style.left = (c.media.t / dur * 100) + '%'; tk.textContent = c.id; tk.title = c.comment || ''; tk.onclick = function () { v.currentTime = c.media.t; v.pause(); post({ t: 'pin', id: c.id }); }; ticks.appendChild(tk); }
-      if (Math.abs(v.currentTime - c.media.t) < 2) { var px = (b.l + c.media.x / 100 * b.w) / b.W * 100, py = (b.t + c.media.y / 100 * b.h) / b.H * 100; pl2.appendChild(pinEl(c, px, py)); }
+      if (Math.abs(v.currentTime - c.media.t) < 2) {
+        var px = (b.l + c.media.x / 100 * b.w) / b.W * 100, py = (b.t + c.media.y / 100 * b.h) / b.H * 100, bx = c.media.box;
+        if (bx) pl2.appendChild(boxEl((b.l + bx.x / 100 * b.w) / b.W * 100, (b.t + bx.y / 100 * b.h) / b.H * 100, bx.w / 100 * b.w / b.W * 100, bx.h / 100 * b.h / b.H * 100));
+        pl2.appendChild(pinEl(c, px, py));
+      }
     });
   };
   v.addEventListener('loadedmetadata', function () { post({ t: 'ready', kind: 'video', url: F, title: F }); renderPins(); });
   v.addEventListener('timeupdate', renderPins); v.addEventListener('seeked', renderPins); window.addEventListener('resize', renderPins);
   onMode = function () { ov.style.display = MODE ? 'block' : 'none'; };
+  ov.addEventListener('mousedown', function (ev) {
+    if (!MODE) return; ev.preventDefault();
+    startDrag(ev, function (x0, y0, x1, y1) {
+      var vr = v.getBoundingClientRect(), b = frameBox(), fl = vr.left + b.l, ft = vr.top + b.t;
+      var l = Math.max(fl, Math.min(x0, x1)), t = Math.max(ft, Math.min(y0, y1)), rr = Math.min(fl + b.w, Math.max(x0, x1)), bb = Math.min(ft + b.h, Math.max(y0, y1));
+      if (rr - l < 6 || bb - t < 6) return;
+      v.pause();
+      var bx = (l - fl) / b.w * 100, by = (t - ft) / b.h * 100, bw = (rr - l) / b.w * 100, bh = (bb - t) / b.h * 100, vw = v.videoWidth, vh = v.videoHeight;
+      var crop = cropRegion(v, bx / 100 * vw, by / 100 * vh, bw / 100 * vw, bh / 100 * vh);
+      post({ t: 'pick', kind: 'video', media: { x: r1(bx + bw / 2), y: r1(by + bh / 2), t: +v.currentTime.toFixed(2), w: vw, h: vh, box: { x: r1(bx), y: r1(by), w: r1(bw), h: r1(bh) } }, crop: crop, x: rr, y: bb });
+    });
+  });
   ov.addEventListener('click', function (ev) {
+    if (SUPPRESS) return;
     var vr = v.getBoundingClientRect(), b = frameBox(), px = ev.clientX - vr.left - b.l, py = ev.clientY - vr.top - b.t;
     if (px < 0 || py < 0 || px > b.w || py > b.h) return;
     var x = px / b.w, y = py / b.h; v.pause();
@@ -125,7 +181,11 @@ if (K === 'image') {
   post({ t: 'ready', kind: 'pdf', url: F, title: F + ' (' + pdf.numPages + ' pages)' });
   renderPins = function () {
     Object.keys(pages).forEach(function (k) { pages[k].pl.innerHTML = ''; });
-    PINS.forEach(function (c) { if (c.media && c.page === F && pages[c.media.page]) pages[c.media.page].pl.appendChild(pinEl(c, c.media.x, c.media.y)); });
+    PINS.forEach(function (c) {
+      if (!(c.media && c.page === F && pages[c.media.page])) return;
+      var bx = c.media.box; if (bx) pages[c.media.page].pl.appendChild(boxEl(bx.x, bx.y, bx.w, bx.h));
+      pages[c.media.page].pl.appendChild(pinEl(c, c.media.x, c.media.y));
+    });
   };
   renderPins();
   async function nearText(pg, x, y) {
@@ -141,7 +201,31 @@ if (K === 'image') {
       return tc.items.slice(best, best + 4).map(function (i) { return i.str; }).join(' ').replace(/\s+/g, ' ').trim().slice(0, 100);
     } catch (e) { return ''; }
   }
+  async function boxText(pg, x0, y0, x1, y1) {
+    try {
+      var tc = await pg.page.getTextContent(), parts = [];
+      tc.items.forEach(function (it) {
+        if (!it.str || !it.str.trim()) return;
+        var t = lib.Util.transform(pg.vp.transform, it.transform), cx = t[4] + it.width * pg.scale / 2, cy = t[5] - Math.abs(it.height * pg.scale) / 2;
+        if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) parts.push(it.str);
+      });
+      return parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    } catch (e) { return ''; }
+  }
+  host.addEventListener('mousedown', function (ev) {
+    if (!MODE) return; var pe = ev.target.closest('.page'); if (!pe) return; ev.preventDefault();
+    startDrag(ev, async function (x0, y0, x1, y1) {
+      var n = +pe.dataset.p, pg = pages[n]; await draw(n);
+      var r = pe.getBoundingClientRect(), l = Math.max(r.left, Math.min(x0, x1)), t = Math.max(r.top, Math.min(y0, y1)), rr = Math.min(r.right, Math.max(x0, x1)), bb = Math.min(r.bottom, Math.max(y0, y1));
+      if (rr - l < 6 || bb - t < 6) return;
+      var bx = (l - r.left) / r.width, by = (t - r.top) / r.height, bw = (rr - l) / r.width, bh = (bb - t) / r.height, cv = pg.canvas;
+      var crop = cropRegion(cv, bx * cv.width, by * cv.height, bw * cv.width, bh * cv.height);
+      var near = await boxText(pg, bx * pg.vp.width, by * pg.vp.height, (bx + bw) * pg.vp.width, (by + bh) * pg.vp.height);
+      post({ t: 'pick', kind: 'pdf', media: { x: r1((bx + bw / 2) * 100), y: r1((by + bh / 2) * 100), page: n, near: near, box: { x: r1(bx * 100), y: r1(by * 100), w: r1(bw * 100), h: r1(bh * 100) } }, crop: crop, x: rr, y: bb, text: near });
+    });
+  });
   host.addEventListener('click', async function (ev) {
+    if (SUPPRESS) return;
     if (!MODE) return; var pe = ev.target.closest('.page'); if (!pe) return; ev.preventDefault();
     var n = +pe.dataset.p, pg = pages[n]; await draw(n);
     var r = pe.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;

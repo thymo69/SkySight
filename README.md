@@ -50,6 +50,11 @@ Edge is used only if nothing else is installed. Set `SKYSIGHT_BROWSER` to the fu
 
 In the window press **C**, click anything, and type. Dark by default, with a Light toggle.
 
+**Regions:** in comment mode, click to comment on one element, or **click and drag to draw a selection box** over a larger section. On a page the box
+picks every element inside it (the agent gets the common container plus a list of what it holds); on an image, a video frame or a PDF page it
+becomes a region with a cropped thumbnail, and for a PDF the text inside the box. Regions are drawn as dashed boxes with a pin and stay anchored
+when the page reflows.
+
 **Zoom:** the `-` / `+` buttons in the header, the `+` `-` `0` keys, or Ctrl+wheel over the preview scale the preview (25% to 300%). Click the
 percentage to reset to 100%, or press **Fit** to fit a fixed-width page to the window. Each page remembers its own zoom. Ctrl `+`/`-` (without the
 wheel) still zooms the whole window, including the sidebar, as in any browser. Comments and pins stay correctly placed at every zoom level.
@@ -123,6 +128,7 @@ Data is stored in `<project>/.skysight/` and is never committed. The server list
 | `skysight status` / `skysight stop` | server state / stop it |
 
 ## When to use it
+- A comment can point at one element, or at a REGION (the user dragged a box). For a region, `skysight todo` says REGION and lists the elements inside it (pages) or the box size and the text inside it (images, video, PDFs): treat everything in the region as the scope of that one comment.
 - You made something with a visual result: run `skysight <path>` and tell the user it is open, that pressing **C** turns on Comment mode and that clicking anything leaves a comment on it.
 - The user says they left comments, or asks you to apply feedback: start with `skysight todo`.
 - For output that is not a page (a CLI, a library), write a small `preview.html` that shows the result and open that.

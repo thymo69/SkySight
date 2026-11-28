@@ -31,6 +31,7 @@ Data is stored in `<project>/.skysight/` and is never committed. The server list
 | `skysight status` / `skysight stop` | server state / stop it |
 
 ## When to use it
+- A comment can point at one element, or at a REGION (the user dragged a box). For a region, `skysight todo` says REGION and lists the elements inside it (pages) or the box size and the text inside it (images, video, PDFs): treat everything in the region as the scope of that one comment.
 - You made something with a visual result: run `skysight <path>` and tell the user it is open, that pressing **C** turns on Comment mode and that clicking anything leaves a comment on it.
 - The user says they left comments, or asks you to apply feedback: start with `skysight todo`.
 - For output that is not a page (a CLI, a library), write a small `preview.html` that shows the result and open that.

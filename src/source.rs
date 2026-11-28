@@ -51,6 +51,8 @@ pub fn find_sources(root: &Path, c: &Value) -> Vec<String> {
     let selector = c["selector"].as_str().unwrap_or("");
     let html = c["html"].as_str().unwrap_or("");
     let text: String = c["text"].as_str().unwrap_or("").trim().chars().take(40).collect();
+    // a dragged region also searches for the elements it contains
+    let extra: Vec<String> = c["contains"].as_array().into_iter().flatten().filter_map(|e| e["text"].as_str()).map(|t| t.trim().chars().take(40).collect::<String>()).filter(|t| t.len() > 2).take(6).collect();
     let tag = c["tag"].as_str().unwrap_or("");
     let id = selector.rsplit('#').next().filter(|_| selector.contains('#')).map(|s| s.split(|ch: char| !(ch.is_alphanumeric() || ch == '-' || ch == '_')).next().unwrap_or("").to_string()).filter(|s| !s.is_empty());
     let classes: Vec<String> = attr_values(html, "class").iter().flat_map(|s| s.split_whitespace().map(|x| x.to_string()).collect::<Vec<_>>()).collect();
@@ -68,6 +70,8 @@ pub fn find_sources(root: &Path, c: &Value) -> Vec<String> {
                 }
             }
             if !text.is_empty() && text.len() > 2 && line.contains(&text) {
+                s += 3;
+            } else if extra.iter().any(|t| line.contains(t.as_str())) {
                 s += 3;
             }
             if classes.iter().any(|k| line.contains(k.as_str())) {
@@ -93,7 +97,20 @@ fn where_line(c: &Value) -> String {
         "video" => format!("video {} at {:.1}s, ({:.0}%, {:.0}%)", c["page"].as_str().unwrap_or(""), m["t"].as_f64().unwrap_or(0.0), m["x"].as_f64().unwrap_or(0.0), m["y"].as_f64().unwrap_or(0.0)),
         "pdf" => format!("pdf {} page {} at ({:.0}%, {:.0}%){}", c["page"].as_str().unwrap_or(""), m["page"].as_u64().unwrap_or(1), m["x"].as_f64().unwrap_or(0.0), m["y"].as_f64().unwrap_or(0.0),
             m["near"].as_str().filter(|s| !s.is_empty()).map(|s| format!(" near \"{s}\"")).unwrap_or_default()),
+        _ if c["region"].is_object() => format!("{} REGION {}x{} px inside <{}> ({} elements: {})", c["page"].as_str().unwrap_or(""), c["region"]["w"], c["region"]["h"], c["tag"].as_str().unwrap_or(""),
+            c["contains"].as_array().map(|a| a.len()).unwrap_or(0),
+            c["contains"].as_array().into_iter().flatten().take(4).map(|e| format!("<{}> \"{}\"", e["tag"].as_str().unwrap_or(""), e["text"].as_str().unwrap_or(""))).collect::<Vec<_>>().join(", ")),
         _ => format!("{} <{}> \"{}\"", c["page"].as_str().unwrap_or(""), c["tag"].as_str().unwrap_or(""), c["text"].as_str().unwrap_or("")),
+    }
+}
+
+/// " REGION w% x h% from (x%, y%)" when the user dragged a box over an image, video frame or PDF page.
+fn box_suffix(c: &Value) -> String {
+    let b = &c["media"]["box"];
+    if b.is_object() {
+        format!("  [REGION {}% x {}% of the frame, from ({}%, {}%)]", b["w"], b["h"], b["x"], b["y"])
+    } else {
+        String::new()
     }
 }
 
@@ -106,7 +123,7 @@ pub fn todo(root: &Path, all: bool) {
     }
     println!("{} open comment(s) on {}:", list.len(), root.display());
     for c in &list {
-        println!("\n#{} ({}) {}", c["id"].as_u64().unwrap_or(0), ago(c["created"].as_u64().unwrap_or(0)), where_line(c));
+        println!("\n#{} ({}) {}{}", c["id"].as_u64().unwrap_or(0), ago(c["created"].as_u64().unwrap_or(0)), where_line(c), box_suffix(c));
         println!("  asks: {}", c["comment"].as_str().unwrap_or(""));
         for r in c["replies"].as_array().into_iter().flatten() {
             println!("  reply by {}: {}", r["by"].as_str().unwrap_or("?"), r["text"].as_str().unwrap_or(""));

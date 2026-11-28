@@ -101,6 +101,7 @@ pub fn add_comment(root: &Path, body: &Value) -> Result<Value, String> {
     let c = json!({
         "id": id, "kind": kind, "page": trunc(&body["page"], 400), "selector": trunc(&body["selector"], 600), "tag": trunc(&body["tag"], 40),
         "text": trunc(&body["text"], 200), "html": trunc(&body["html"], 600), "rect": body["rect"].clone(), "media": body["media"].clone(), "crop": crop,
+        "region": body["region"].clone(), "contains": body["contains"].as_array().map(|a| Value::Array(a.iter().take(8).cloned().collect())).unwrap_or(Value::Null),
         "comment": comment.trim(), "status": "open", "created": now_secs(), "by": "user", "replies": []
     });
     all.push(c.clone());

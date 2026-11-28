@@ -224,6 +224,17 @@ fn print_comment(c: &Value) {
     if let Some(s) = c["selector"].as_str().filter(|s| !s.is_empty()) {
         println!("     selector: {s}");
     }
+    if c["region"].is_object() {
+        let r = &c["region"];
+        println!("     REGION (the user dragged a box over a larger section): {}x{} px at ({}, {}) inside the element above", r["w"], r["h"], r["x"], r["y"]);
+        for e in c["contains"].as_array().into_iter().flatten() {
+            println!("       contains <{}> \"{}\"  {}", e["tag"].as_str().unwrap_or(""), e["text"].as_str().unwrap_or(""), e["selector"].as_str().unwrap_or(""));
+        }
+    }
+    if m["box"].is_object() {
+        let b = &m["box"];
+        println!("     REGION (the user dragged a box): {}% x {}% of the frame, from ({}%, {}%)", b["w"], b["h"], b["x"], b["y"]);
+    }
     if let Some(h) = c["html"].as_str().filter(|h| !h.is_empty()) {
         println!("     html: {}", h.replace('\n', " "));
     }
