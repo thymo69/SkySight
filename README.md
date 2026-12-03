@@ -56,7 +56,7 @@ picks every element inside it (the agent gets the common container plus a list o
 becomes a region with a cropped thumbnail, and for a PDF the text inside the box. Regions are drawn as dashed boxes with a pin and stay anchored
 when the page reflows.
 
-**Audio plugins:** `skysight plugin C:path	osynth.vst3` loads the plugin in a headless host ([pedalboard](https://github.com/spotify/pedalboard), run by `uv`, downloaded once), opens its real editor window, screenshots the window and shows the PNG in the reviewer, so you and your agent can comment on regions of the GUI. `--set cutoff_hz=120` sets parameters before the capture. Windows only for now; VST3 only (CLAP is not supported by the host library).
+**Audio plugins:** `skysight plugin synth.vst3` loads the plugin in a headless host ([pedalboard](https://github.com/spotify/pedalboard), run by `uv`, downloaded once), opens its real editor window, screenshots the window and shows the PNG in the reviewer, so you and your agent can comment on regions of the GUI. `--set cutoff_hz=120` sets parameters before the capture. Windows only for now; VST3 only (CLAP is not supported by the host library).
 
 **Zoom:** the `-` / `+` buttons in the header, the `+` `-` `0` keys, or Ctrl+wheel over the preview scale the preview (25% to 300%). Click the
 percentage to reset to 100%, or press **Fit** to fit a fixed-width page to the window. Each page remembers its own zoom. Ctrl `+`/`-` (without the
