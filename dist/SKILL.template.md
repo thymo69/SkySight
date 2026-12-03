@@ -19,6 +19,7 @@ Data is stored in `<project>/.skysight/` and is never committed. The server list
 |---|---|
 | `skysight <folder-or-file>` | open the live window: a folder, an `.html` page, an image, a video, a PDF. Use an ABSOLUTE path |
 | `skysight http://localhost:3000` | review a RUNNING web app (a proxy adds the click-to-comment overlay; use `--dir <project>` to say where comments are kept) |
+| `skysight plugin <plugin.vst3> [--set name=value]... [--wait S]` | audio plugin GUI: opens the real plugin window in a host (pedalboard via uv), screenshots it into `<project>/plugin-shots/`, and opens the PNG for review. `--set cutoff_hz=120` sets parameters first, to capture a state. Needs `uv`. A plugin with no GUI has no window and fails with a message |
 | `skysight todo` | THE WORK ORDER: every open comment with where it points, the likely `file:line` in the source, a crop image path for media, and the taste rules to respect. Start here |
 | `skysight resolve <id> "what you changed"` | mark done. In a git project this also saves a snapshot you can undo |
 | `skysight reply <id> "question"` | ask on a comment; the user sees it in the sidebar |
@@ -33,6 +34,7 @@ Data is stored in `<project>/.skysight/` and is never committed. The server list
 ## When to use it
 - A comment can point at one element, or at a REGION (the user dragged a box). For a region, `skysight todo` says REGION and lists the elements inside it (pages) or the box size and the text inside it (images, video, PDFs): treat everything in the region as the scope of that one comment.
 - You made something with a visual result: run `skysight <path>` and tell the user it is open, that pressing **C** turns on Comment mode and that clicking anything leaves a comment on it.
+- The user asks to SEE a synth/effect plugin's GUI, or you built an audio plugin with an editor: run `skysight plugin <path to .vst3>`, then LOOK at the PNG (read it) and review the layout yourself: labels on every control, readable values, empty space. The user can comment on it like any image.
 - The user says they left comments, or asks you to apply feedback: start with `skysight todo`.
 - For output that is not a page (a CLI, a library), write a small `preview.html` that shows the result and open that.
 

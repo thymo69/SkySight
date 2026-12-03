@@ -40,6 +40,7 @@ Edge is used only if nothing else is installed. Set `SKYSIGHT_BROWSER` to the fu
     skysight                       open the live view of the current folder
     skysight C:\path\to\site       a folder, an .html page, an image, a video or a PDF
     skysight http://localhost:3000 review a running web app (use --dir <project> for where comments are kept)
+    skysight plugin X.vst3         open a VST3's real GUI in a host, screenshot it, review the PNG (--set name=value, --wait S)
     skysight todo                  work order: open comments, where they point, likely source lines, crop images, taste rules
     skysight resolve 3 "made it green"   mark done (in a git project this also saves a snapshot commit)
     skysight undo 3                revert that change and reopen the comment
@@ -54,6 +55,8 @@ In the window press **C**, click anything, and type. Dark by default, with a Lig
 picks every element inside it (the agent gets the common container plus a list of what it holds); on an image, a video frame or a PDF page it
 becomes a region with a cropped thumbnail, and for a PDF the text inside the box. Regions are drawn as dashed boxes with a pin and stay anchored
 when the page reflows.
+
+**Audio plugins:** `skysight plugin C:path	osynth.vst3` loads the plugin in a headless host ([pedalboard](https://github.com/spotify/pedalboard), run by `uv`, downloaded once), opens its real editor window, screenshots the window and shows the PNG in the reviewer, so you and your agent can comment on regions of the GUI. `--set cutoff_hz=120` sets parameters before the capture. Windows only for now; VST3 only (CLAP is not supported by the host library).
 
 **Zoom:** the `-` / `+` buttons in the header, the `+` `-` `0` keys, or Ctrl+wheel over the preview scale the preview (25% to 300%). Click the
 percentage to reset to 100%, or press **Fit** to fit a fixed-width page to the window. Each page remembers its own zoom. Ctrl `+`/`-` (without the
@@ -128,6 +131,7 @@ Data is stored in `<project>/.skysight/` and is never committed. The server list
 |---|---|
 | `skysight <folder-or-file>` | open the live window: a folder, an `.html` page, an image, a video, a PDF. Use an ABSOLUTE path |
 | `skysight http://localhost:3000` | review a RUNNING web app (a proxy adds the click-to-comment overlay; use `--dir <project>` to say where comments are kept) |
+| `skysight plugin <plugin.vst3> [--set name=value]... [--wait S]` | audio plugin GUI: opens the real plugin window in a host (pedalboard via uv), screenshots it into `<project>/plugin-shots/`, and opens the PNG for review. `--set cutoff_hz=120` sets parameters first, to capture a state. Needs `uv`. A plugin with no GUI has no window and fails with a message |
 | `skysight todo` | THE WORK ORDER: every open comment with where it points, the likely `file:line` in the source, a crop image path for media, and the taste rules to respect. Start here |
 | `skysight resolve <id> "what you changed"` | mark done. In a git project this also saves a snapshot you can undo |
 | `skysight reply <id> "question"` | ask on a comment; the user sees it in the sidebar |

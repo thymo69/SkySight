@@ -1,10 +1,11 @@
 //! SkySight: live preview + click-to-comment review for a local agent (images, video, PDFs, HTML pages, running apps).
-//! One binary: `skysight [open|todo|comments|resolve|reopen|reply|undo|send|taste|note|status|stop|serve|proxy]`.
+//! One binary: `skysight [open|plugin|todo|comments|resolve|reopen|reply|undo|send|taste|note|status|stop|serve|proxy]`.
 //! Data lives in `<project>/.skysight/`; the taste profile in `~/.skysight/taste.json`. Binds 127.0.0.1 only.
 
 mod gitops;
 mod hermes;
 mod http;
+mod plugin;
 mod proxy;
 mod server;
 mod source;
@@ -261,6 +262,7 @@ fn help() {
     println!("  skysight                                           open the live view of the current folder");
     println!("  skysight DIR|FILE|URL                              same, for that folder, page, image, video, PDF, or http://localhost:3000 app");
     println!("  skysight open [DIR|FILE|URL] [--port N] [--no-window]");
+    println!("  skysight plugin PLUGIN.vst3 [--set name=value]... [--wait S] [--out DIR] [--no-open]   open a VST3's real GUI in a host, screenshot it, review the PNG");
     println!("  skysight todo [--all]                              work order: open comments with where they point + likely source lines");
     println!("  skysight comments [--all] [--json] [--with-source] list comments");
     println!("  skysight resolve ID [note...]                      mark done (snapshots a git commit in repo projects)");
@@ -284,7 +286,7 @@ fn main() {
     if matches!(args[0].as_str(), "--no-window" | "--port" | "--proxy") {
         return open_cmd(args);
     }
-    let known = ["serve", "open", "proxy", "todo", "comments", "resolve", "reopen", "reply", "undo", "send", "taste", "note", "status", "stop"];
+    let known = ["serve", "open", "proxy", "todo", "comments", "resolve", "reopen", "reply", "undo", "send", "taste", "note", "status", "stop", "plugin"];
     if !known.contains(&args[0].as_str()) && !args[0].starts_with('-') && (Path::new(&args[0]).exists() || args[0].starts_with("http://")) {
         return open_cmd(args);
     }
@@ -314,6 +316,31 @@ fn main() {
             } else {
                 eprintln!("usage: skysight proxy http://localhost:3000");
                 std::process::exit(2);
+            }
+        }
+        "plugin" => {
+            let no_open = switch(&mut args, "--no-open");
+            let out = flag(&mut args, "--out");
+            let wait = flag(&mut args, "--wait");
+            let mut sets = Vec::new();
+            while let Some(v) = flag(&mut args, "--set") {
+                sets.push(v);
+            }
+            let Some(vst) = args.first().cloned() else {
+                eprintln!("usage: skysight plugin PLUGIN.vst3 [--set name=value]... [--wait SECONDS] [--out DIR] [--no-open]");
+                std::process::exit(2);
+            };
+            match plugin::shoot(&vst, out, &sets, wait) {
+                Ok(png) => {
+                    println!("screenshot: {}", png.display());
+                    if !no_open {
+                        open_cmd(vec![png.to_string_lossy().to_string()]);
+                    }
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    std::process::exit(1);
+                }
             }
         }
         "todo" => {
